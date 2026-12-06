@@ -1,0 +1,12 @@
+feature,importance_mean,importance_std
+person_income,0.09994,0.00387
+person_home_ownership,0.08782,0.00427
+loan_percent_income,0.07848,0.00198
+loan_grade,0.06969,0.00291
+loan_intent,0.04185,0.00258
+loan_int_rate,0.00954,0.00172
+person_age,0.00682,0.00085
+person_emp_length,0.00597,0.0008
+loan_amnt,0.00531,0.00075
+cb_person_cred_hist_length,0.00178,0.00053
+cb_person_default_on_file,-0.00027,0.00012

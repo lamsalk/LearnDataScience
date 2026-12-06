@@ -1,0 +1,42 @@
+{
+ "overall_default_rate": 0.2187,
+ "median_income": 55000.0,
+ "median_loan_percent_income": 0.15,
+ "median_int_rate": 10.99,
+ "loan_grade": {
+  "A": 0.0996,
+  "B": 0.1632,
+  "C": 0.2076,
+  "D": 0.5906,
+  "E": 0.6449,
+  "F": 0.7054,
+  "G": 0.9844
+ },
+ "person_home_ownership": {
+  "MORTGAGE": 0.1262,
+  "OTHER": 0.3113,
+  "OWN": 0.0749,
+  "RENT": 0.3162
+ },
+ "loan_intent": {
+  "DEBTCONSOLIDATION": 0.2868,
+  "EDUCATION": 0.1726,
+  "HOMEIMPROVEMENT": 0.2615,
+  "MEDICAL": 0.2676,
+  "PERSONAL": 0.199,
+  "VENTURE": 0.1486
+ },
+ "cb_person_default_on_file": {
+  "N": 0.1844,
+  "Y": 0.3787
+ },
+ "grade_median_int_rate": {
+  "A": 7.49,
+  "B": 10.99,
+  "C": 13.48,
+  "D": 15.31,
+  "E": 16.82,
+  "F": 18.54,
+  "G": 20.16
+ }
+}

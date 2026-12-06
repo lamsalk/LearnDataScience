@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Loan Risk Studio · Loan Default Prediction</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="7"/><path d="M9 21l5-6 4 3 5-8" /></svg>
+      <div>
+        <div class="brand-name">Loan Risk Studio</div>
+        <div class="brand-sub">Default prediction · XGBoost</div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="assess" role="tab">Assess applicant</button>
+      <button class="tab" data-tab="batch" role="tab">Batch scoring</button>
+      <button class="tab" data-tab="insights" role="tab">Model insights</button>
+      <button class="tab" data-tab="guide" role="tab">Field guide</button>
+      <a class="tab link" href="/docs" target="_blank" rel="noopener">API docs ↗</a>
+    </nav>
+    <div id="status" class="status"><span class="dot"></span><span class="status-text">Connecting…</span></div>
+  </header>
+
+  <main>
+    <!-- ===================== ASSESS ===================== -->
+    <section id="tab-assess" class="panel active">
+      <div class="assess-grid">
+        <form id="loan-form" class="card form-card" novalidate>
+          <div class="card-head">
+            <h2>Loan application</h2>
+            <div class="presets">
+              <button type="button" class="chip" data-preset="low">Low-risk example</button>
+              <button type="button" class="chip" data-preset="high">High-risk example</button>
+            </div>
+          </div>
+
+          <fieldset>
+            <legend>Applicant</legend>
+            <div class="row">
+              <label>Age <input name="person_age" type="number" min="18" max="100" step="1" required></label>
+              <label>Annual income <input name="person_income" type="number" min="1" step="100" required></label>
+            </div>
+            <div class="row">
+              <label>Home ownership
+                <select name="person_home_ownership" required>
+                  <option value="RENT">Rent</option><option value="MORTGAGE">Mortgage</option>
+                  <option value="OWN">Own</option><option value="OTHER">Other</option>
+                </select>
+              </label>
+              <label><span class="lt">Employment length (years) <span class="opt">optional</span></span>
+                <input name="person_emp_length" type="number" min="0" max="60" step="1">
+              </label>
+            </div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Loan</legend>
+            <div class="row">
+              <label>Loan amount <input name="loan_amnt" type="number" min="1" step="100" required></label>
+              <label>Purpose
+                <select name="loan_intent" required>
+                  <option value="EDUCATION">Education</option><option value="MEDICAL">Medical</option>
+                  <option value="VENTURE">Venture</option><option value="PERSONAL">Personal</option>
+                  <option value="DEBTCONSOLIDATION">Debt consolidation</option>
+                  <option value="HOMEIMPROVEMENT">Home improvement</option>
+                </select>
+              </label>
+            </div>
+            <div class="row">
+              <label>Loan grade
+                <div class="seg" id="grade-seg">
+                  <button type="button" data-v="A">A</button><button type="button" data-v="B">B</button>
+                  <button type="button" data-v="C">C</button><button type="button" data-v="D">D</button>
+                  <button type="button" data-v="E">E</button><button type="button" data-v="F">F</button>
+                  <button type="button" data-v="G">G</button>
+                </div>
+                <input type="hidden" name="loan_grade">
+              </label>
+              <label><span class="lt">Interest rate (%) <span class="opt">optional</span></span>
+                <input name="loan_int_rate" type="number" min="0.1" max="40" step="0.01">
+              </label>
+            </div>
+            <div class="ratio" id="ratio">Loan is <b>–</b> of annual income</div>
+          </fieldset>
+
+          <fieldset>
+            <legend>Credit history</legend>
+            <div class="row">
+              <label>Credit history length (years) <input name="cb_person_cred_hist_length" type="number" min="0" max="60" step="1" required></label>
+              <label>Previous default on file
+                <div class="seg" id="default-seg">
+                  <button type="button" data-v="N">No</button><button type="button" data-v="Y">Yes</button>
+                </div>
+                <input type="hidden" name="cb_person_default_on_file">
+              </label>
+            </div>
+          </fieldset>
+          <p class="hint">The result updates automatically as you edit. Click <span class="info static">i</span> next to any field for details, or open the <a href="#" data-goto="guide">Field guide</a>.</p>
+          <div id="form-error" class="error" hidden></div>
+        </form>
+
+        <div class="result-col">
+          <div class="card result-card" id="result">
+            <h2>Risk assessment</h2>
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 130" class="gauge" aria-hidden="true">
+                <path class="g-track" d="M20 115 A90 90 0 0 1 200 115"/>
+                <path class="g-fill" id="g-fill" d="M20 115 A90 90 0 0 1 200 115"/>
+                <line id="g-thr" class="g-thr" x1="110" y1="12" x2="110" y2="38"/>
+              </svg>
+              <div class="gauge-value"><span id="prob">–</span><small>probability of default</small></div>
+            </div>
+            <div id="decision" class="decision neutral">Fill in the application</div>
+            <div class="band-row">
+              <span>Risk band</span><b id="band">–</b>
+              <span>Review threshold</span><b id="thr">–</b>
+            </div>
+            <p id="explain" class="explain"></p>
+          </div>
+
+          <div class="card context-card">
+            <h3>How this applicant compares <span class="muted">(historical default rates, 32k loans)</span></h3>
+            <div id="context"></div>
+            <p class="footnote">These are default rates seen in the training data for each characteristic. They give context but are not a per-applicant explanation of the model's prediction.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== BATCH ===================== -->
+    <section id="tab-batch" class="panel">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Score many applications</h2>
+            <p class="muted">Upload a CSV with the same columns as the training data. An optional <code>application_id</code> column is kept in the results. Column names, allowed values and optional columns are listed in the <a href="#" data-goto="guide">Field guide</a>.</p>
+          </div>
+          <div class="batch-actions">
+            <label class="btn primary file-btn">Upload CSV<input type="file" id="csv-file" accept=".csv,text/csv"></label>
+            <button class="btn" id="sample-btn">Try 25 sample applications</button>
+            <a class="btn ghost" href="/static/sample_applications.csv" download>Download template</a>
+          </div>
+        </div>
+        <div id="batch-error" class="error" hidden></div>
+        <div id="batch-summary" class="kpis" hidden></div>
+        <div class="table-wrap" id="batch-table-wrap" hidden>
+          <div class="table-tools">
+            <label class="muted"><input type="checkbox" id="flag-only"> Show flagged only</label>
+            <button class="btn small" id="download-btn">Download results CSV</button>
+          </div>
+          <table id="batch-table"></table>
+        </div>
+        <div id="batch-empty" class="empty">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 6h20l8 8v28H10z M30 6v8h8 M17 24h14 M17 31h14"/></svg>
+          <p>No file scored yet. Upload a CSV or try the sample.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== INSIGHTS ===================== -->
+    <section id="tab-insights" class="panel">
+      <div id="insights-kpis" class="kpis"></div>
+      <div class="insights-grid">
+        <div class="card">
+          <h3>Algorithm comparison <span class="muted">5-fold CV ROC-AUC</span></h3>
+          <div id="cv-bars" class="bars"></div>
+        </div>
+        <div class="card">
+          <h3>What the model relies on <span class="muted">permutation importance</span></h3>
+          <div id="fi-bars" class="bars"></div>
+        </div>
+        <div class="card">
+          <h3>Confusion matrix <span class="muted" id="cm-label"></span></h3>
+          <div class="cm-toggle seg" id="cm-seg">
+            <button type="button" data-v="tuned" class="on">Chosen threshold</button>
+            <button type="button" data-v="half">Threshold 0.50</button>
+          </div>
+          <div id="cm" class="cm"></div>
+        </div>
+        <div class="card">
+          <h3>Why the threshold is not 0.5</h3>
+          <p id="cost-text" class="explain"></p>
+          <div id="cost-compare" class="compare"></div>
+        </div>
+      </div>
+      <p class="footnote center" id="trained-at"></p>
+    </section>
+    <!-- ===================== FIELD GUIDE ===================== -->
+    <section id="tab-guide" class="panel">
+      <div class="card guide-intro">
+        <h2>Field guide: what each input means</h2>
+        <p class="muted">The model uses these 11 inputs. For each one you'll find its meaning, accepted values, the range seen in the 32,411 training loans, and how it relates to default. The small charts show the <b>historical default rate</b> for each group; the dashed line is the overall rate (21.9%).</p>
+        <div class="guide-legend">
+          <span><span class="pill req">Required</span> must be provided</span>
+          <span><span class="pill opt-pill">Optional</span> may be left blank; the model fills in a sensible value</span>
+          <span><span class="pill auto">Auto</span> calculated for you</span>
+        </div>
+        <div class="guide-rank">
+          <b>Most influential inputs</b> (by permutation importance): annual income → home ownership → loan-to-income ratio → loan grade → loan purpose.
+        </div>
+      </div>
+      <div id="guide-list"></div>
+      <div class="card">
+        <h3>Good to know before scoring</h3>
+        <ul class="notes">
+          <li><b>Same currency:</b> enter income and loan amount in the same currency. The model was trained on the values as they appear in the dataset.</li>
+          <li><b>Stay within the training range:</b> inputs far outside the typical ranges (for example a loan of 500,000) are accepted if valid, but the prediction is less reliable there.</li>
+          <li><b>Invalid input is rejected, not guessed:</b> impossible values (age 150, grade "Z", negative income) return an error. In batch scoring, such rows are marked <i>Invalid</i> and skipped.</li>
+          <li><b>Probability, decision and band:</b> the model returns a default probability. If it is at or above the review threshold (15.5%), the application is flagged for manual review. Risk bands: low &lt; 10%, medium 10–30%, high 30–60%, very high ≥ 60%.</li>
+          <li><b>Decision support only:</b> the model is a second opinion for a credit officer, not an automatic approval system. Using age in credit decisions may be regulated in your country.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <div id="popover" class="popover" role="dialog" hidden></div>
+
+  <footer>AI/ML Capstone Project · Loan Default Prediction · Predictions support, not replace, a credit officer's decision.</footer>
+  <script src="/static/params.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
